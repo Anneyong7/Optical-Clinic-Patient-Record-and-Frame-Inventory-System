@@ -17,19 +17,10 @@
   </div>
 
   <div class="form-grid" style="font-size: 14px; margin-bottom: 14px;">
-    <div><strong>Patient:</strong> {{ order.patient.full_name }} ({{ order.patient.patient_code }})</div>
-    <div><strong>Contact:</strong> {{ order.patient.phone }}</div>
+    <div><strong>Client:</strong> {{ order.patient.masked_name }}</div>
     <div><strong>Status:</strong> {{ order.get_status_display }}</div>
     <div><strong>Est. Pickup:</strong> {{ order.expected_pickup_date|date:"M d, Y"|default:"TBD" }}</div>
   </div>
-
-  {% if order.prescription %}
-  <div style="background: var(--surface-muted); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px;">
-    <strong>Eye Grade ({{ order.prescription.exam_date|date:"M d, Y" }}):</strong>
-    <div class="mono">OD: {{ order.prescription.od_summary }}</div>
-    <div class="mono">OS: {{ order.prescription.os_summary }}</div>
-  </div>
-  {% endif %}
 
   <table>
     <thead>

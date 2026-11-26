@@ -28,6 +28,16 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+] or [
+    'https://*.devtunnels.ms',
+    'https://*.ngrok-free.app',
+    'https://*.trycloudflare.com',
+]
+
 
 # Application definition
 

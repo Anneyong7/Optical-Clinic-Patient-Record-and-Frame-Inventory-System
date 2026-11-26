@@ -78,7 +78,7 @@
     <div class="grid-2" style="margin-top: 16px;">
       <div>
         <div class="muted" style="font-size: 12px; text-transform: uppercase;">Order Details</div>
-        <p style="margin: 6px 0;"><strong>Patient:</strong> {{ order.patient.full_name }}</p>
+        <p style="margin: 6px 0;"><strong>Client:</strong> {{ order.patient.masked_name }}</p>
         <p style="margin: 6px 0;"><strong>Frame:</strong> {% if order.frame %}{{ order.frame.brand }} {{ order.frame.model_name }} ({{ order.frame.color }}){% else %}Customer Own Frame{% endif %}</p>
         <p style="margin: 6px 0;"><strong>Lens Type:</strong> {{ order.lens_type }}</p>
         {% if order.expected_pickup_date %}

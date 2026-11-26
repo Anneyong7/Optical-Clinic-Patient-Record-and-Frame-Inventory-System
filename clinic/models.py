@@ -43,6 +43,15 @@ class Patient(models.Model):
     def latest_prescription(self):
         return self.prescriptions.order_by('-exam_date', '-created_at').first()
 
+    @property
+    def masked_name(self) -> str:
+        parts = self.full_name.split()
+        if not parts:
+            return 'Client'
+        if len(parts) == 1:
+            return f'{parts[0][0]}***'
+        return f'{parts[0][0]}*** {parts[-1][0]}***'
+
 
 class Prescription(models.Model):
     """Digital eye exam grade record (Sphere, Cylinder, Axis for OD/OS)."""

@@ -197,11 +197,14 @@ class OpticalClinicWorkflowTests(TestCase):
             actor=self.staff,
         )
 
-        # Public receipt lookup requires no login and does not expose OD/OS grades
+        # Public receipt lookup requires no login and hides private PII / eye grades
         resp = self.client.get(reverse('clinic:public_tracker'), {'receipt': order.receipt_number.lower()})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, order.receipt_number)
         self.assertContains(resp, 'In Progress')
+        self.assertContains(resp, 'M*** S***')
+        self.assertNotContains(resp, 'Maria Clara Santos')
+        self.assertNotContains(resp, '09171234567')
         self.assertNotContains(resp, 'SPH -1.50')
 
         # Staff pages require login
@@ -209,6 +212,13 @@ class OpticalClinicWorkflowTests(TestCase):
         self.assertEqual(dash_redirect.status_code, 302)
 
         self.client.force_login(self.staff)
+        receipt_page = self.client.get(reverse('clinic:order_receipt', kwargs={'pk': order.pk}))
+        self.assertEqual(receipt_page.status_code, 200)
+        self.assertContains(receipt_page, 'M*** S***')
+        self.assertNotContains(receipt_page, 'Maria Clara Santos')
+        self.assertNotContains(receipt_page, '09171234567')
+        self.assertNotContains(receipt_page, 'SPH -1.50')
+
         for url_name, kwargs in [
             ('clinic:dashboard', {}),
             ('clinic:patient_list', {}),

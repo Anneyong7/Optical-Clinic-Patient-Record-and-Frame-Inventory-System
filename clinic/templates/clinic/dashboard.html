@@ -1,0 +1,166 @@
+{% extends 'clinic/base.html' %}
+{% block title %}Dashboard — {{ clinic_name }}{% endblock %}
+{% block page_title %}Clinic Overview Dashboard{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'clinic:patient_create' %}" class="btn btn-outline">+ New Patient</a>
+  <a href="{% url 'clinic:frame_create' %}" class="btn btn-outline">+ Add Frame</a>
+  <a href="{% url 'clinic:order_create' %}" class="btn btn-primary">+ New Eyeglass Order</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid-kpi">
+  <div class="kpi-card">
+    <div class="kpi-label">Patient Records</div>
+    <div class="kpi-value">{{ total_patients }}</div>
+    <div class="kpi-sub">Digital profiles &amp; eye grades</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">In Progress</div>
+    <div class="kpi-value">{{ in_lab_count }}</div>
+    <div class="kpi-sub">Customizing in lens lab</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Ready to Claim</div>
+    <div class="kpi-value" style="color: var(--success);">{{ ready_count }}</div>
+    <div class="kpi-sub">Awaiting customer claim</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Unclaimed Alerts (&ge;{{ unclaimed_days_threshold }}d)</div>
+    <div class="kpi-value" style="color: {% if unclaimed_count %}var(--danger){% else %}var(--text){% endif %};">{{ unclaimed_count }}</div>
+    <div class="kpi-sub">Flagged for follow-up</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Low Stock Frames</div>
+    <div class="kpi-value" style="color: {% if low_stock_count %}var(--warning){% else %}var(--text){% endif %};">{{ low_stock_count }}</div>
+    <div class="kpi-sub">At or below threshold</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Outstanding Balances</div>
+    <div class="kpi-value">{{ currency }}{{ total_outstanding|floatformat:2 }}</div>
+    <div class="kpi-sub">Unpaid active order totals</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Unclaimed Eyeglasses (&ge; {{ unclaimed_days_threshold }} Days Ready)</h2>
+      <a href="{% url 'clinic:order_list' %}?status=unclaimed" class="btn btn-outline btn-sm">View All</a>
+    </div>
+    {% if unclaimed_orders %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Receipt #</th>
+              <th>Patient</th>
+              <th>Waiting</th>
+              <th>Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for order in unclaimed_orders %}
+            <tr>
+              <td><a href="{% url 'clinic:order_detail' order.pk %}" class="mono"><strong>{{ order.receipt_number }}</strong></a></td>
+              <td>{{ order.patient.full_name }}<br><span class="muted" style="font-size: 12px;">{{ order.patient.phone }}</span></td>
+              <td><span class="badge badge-red">{{ order.days_waiting_pickup }} days</span></td>
+              <td>{{ currency }}{{ order.remaining_balance|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin: 0;">No unclaimed eyeglasses past {{ unclaimed_days_threshold }} days.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Low Stock Frame Alerts</h2>
+      <a href="{% url 'clinic:frame_list' %}?filter=low" class="btn btn-outline btn-sm">Manage Stock</a>
+    </div>
+    {% if low_stock_frames %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Frame</th>
+              <th>Available</th>
+              <th>Reserved</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for frame in low_stock_frames %}
+            <tr>
+              <td><a href="{% url 'clinic:frame_detail' frame.pk %}" class="mono"><strong>{{ frame.sku }}</strong></a></td>
+              <td>{{ frame.brand }} {{ frame.model_name }}<br><span class="muted" style="font-size: 12px;">{{ frame.color }}</span></td>
+              <td>
+                {% if frame.available_quantity == 0 %}
+                  <span class="badge badge-red">Out of Stock (0)</span>
+                {% else %}
+                  <span class="badge badge-amber">{{ frame.available_quantity }} left</span>
+                {% endif %}
+              </td>
+              <td><span class="badge badge-gray">{{ frame.reserved_quantity }} locked</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin: 0;">All active frames are adequately stocked.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Recent Eyeglass Orders</h2>
+    <a href="{% url 'clinic:order_list' %}" class="btn btn-outline btn-sm">All Orders</a>
+  </div>
+  {% if recent_orders %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Receipt #</th>
+            <th>Patient</th>
+            <th>Frame</th>
+            <th>Lab Stage</th>
+            <th>Payment Status</th>
+            <th>Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for order in recent_orders %}
+          <tr>
+            <td><a href="{% url 'clinic:order_detail' order.pk %}" class="mono"><strong>{{ order.receipt_number }}</strong></a></td>
+            <td><a href="{% url 'clinic:patient_detail' order.patient.pk %}">{{ order.patient.full_name }}</a></td>
+            <td>{% if order.frame %}{{ order.frame.brand }} {{ order.frame.model_name }}{% else %}<span class="muted">Own Frame</span>{% endif %}</td>
+            <td>
+              {% if order.status == 'ready_to_claim' %}
+                <span class="badge badge-green">{{ order.get_status_display }}</span>
+              {% elif order.status == 'claimed' %}
+                <span class="badge badge-teal">{{ order.get_status_display }}</span>
+              {% elif order.status == 'cancelled' %}
+                <span class="badge badge-red">{{ order.get_status_display }}</span>
+              {% else %}
+                <span class="badge badge-blue">{{ order.get_status_display }}</span>
+              {% endif %}
+              {% if order.is_unclaimed %}<span class="badge badge-red">Unclaimed</span>{% endif %}
+            </td>
+            <td>{{ order.payment_status }}</td>
+            <td><strong>{{ currency }}{{ order.remaining_balance|floatformat:2 }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="margin: 0;">No orders yet. Click <strong>+ New Eyeglass Order</strong> to create the first order.</p>
+  {% endif %}
+</div>
+{% endblock %}

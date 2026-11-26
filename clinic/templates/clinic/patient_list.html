@@ -1,0 +1,73 @@
+{% extends 'clinic/base.html' %}
+{% block title %}Patients & Eye Grades — {{ clinic_name }}{% endblock %}
+{% block page_title %}Patients &amp; Digital Eye Grade Records{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'clinic:patient_create' %}" class="btn btn-primary">+ New Patient</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <form method="get" class="search-form" style="flex: 1;">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search by patient name, ID (PAT-0001), phone, or email..." class="form-input" style="max-width: 420px;">
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if query %}
+        <a href="{% url 'clinic:patient_list' %}" class="btn btn-outline">Clear</a>
+      {% endif %}
+    </form>
+    <div class="muted" style="font-size: 13px;">{{ patients|length }} patient record{{ patients|length|pluralize }}</div>
+  </div>
+
+  {% if patients %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Patient ID</th>
+            <th>Full Name</th>
+            <th>Contact</th>
+            <th>Latest Eye Grade (OD / OS)</th>
+            <th>Orders</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in patients %}
+          <tr>
+            <td class="mono"><strong>{{ p.patient_code }}</strong></td>
+            <td><a href="{% url 'clinic:patient_detail' p.pk %}"><strong>{{ p.full_name }}</strong></a></td>
+            <td>
+              <div>{{ p.phone }}</div>
+              {% if p.email %}<div class="muted" style="font-size: 12px;">{{ p.email }}</div>{% endif %}
+            </td>
+            <td>
+              {% with rx=p.latest_prescription %}
+                {% if rx %}
+                  <div style="font-size: 12px;">
+                    <strong>OD:</strong> <span class="mono">{{ rx.od_summary }}</span><br>
+                    <strong>OS:</strong> <span class="mono">{{ rx.os_summary }}</span><br>
+                    <span class="muted">Exam: {{ rx.exam_date|date:"M d, Y" }} ({{ rx.optometrist_name }})</span>
+                  </div>
+                {% else %}
+                  <span class="muted">No eye exam yet</span>
+                {% endif %}
+              {% endwith %}
+            </td>
+            <td>{{ p.orders.count }}</td>
+            <td>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <a href="{% url 'clinic:patient_detail' p.pk %}" class="btn btn-outline btn-sm">View</a>
+                <a href="{% url 'clinic:prescription_create' p.pk %}" class="btn btn-accent btn-sm">+ Eye Exam</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="margin: 0;">No patients matched your search.</p>
+  {% endif %}
+</div>
+{% endblock %}

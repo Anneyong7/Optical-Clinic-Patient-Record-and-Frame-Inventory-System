@@ -1,0 +1,99 @@
+{% extends 'clinic/base.html' %}
+{% block title %}Lab Orders & Balances — {{ clinic_name }}{% endblock %}
+{% block page_title %}Lens Lab Orders &amp; Payment Tracker{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'clinic:order_create' %}" class="btn btn-primary">+ New Eyeglass Order</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <form method="get" class="search-form" style="flex: 1;">
+      <input type="hidden" name="status" value="{{ status_filter }}">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search receipt #, patient, phone, or frame SKU..." class="form-input" style="max-width: 340px;">
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if query %}<a href="{% url 'clinic:order_list' %}?status={{ status_filter }}" class="btn btn-outline">Clear</a>{% endif %}
+    </form>
+  </div>
+
+  <div class="filter-tabs" style="margin-bottom: 16px;">
+    <a href="{% url 'clinic:order_list' %}?status=all{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if status_filter == 'all' %}active{% endif %}">All Orders</a>
+    <a href="{% url 'clinic:order_list' %}?status=in_progress{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if status_filter == 'in_progress' %}active{% endif %}">In Progress</a>
+    <a href="{% url 'clinic:order_list' %}?status=ready_to_claim{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if status_filter == 'ready_to_claim' %}active{% endif %}">Ready to Claim</a>
+    <a href="{% url 'clinic:order_list' %}?status=unclaimed{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if status_filter == 'unclaimed' %}active{% endif %}">Unclaimed (&ge;{{ unclaimed_days_threshold }}d)</a>
+    <a href="{% url 'clinic:order_list' %}?status=with_balance{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if status_filter == 'with_balance' %}active{% endif %}">With Balance</a>
+    <a href="{% url 'clinic:order_list' %}?status=claimed{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if status_filter == 'claimed' %}active{% endif %}">Claimed</a>
+    <a href="{% url 'clinic:order_list' %}?status=cancelled{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if status_filter == 'cancelled' %}active{% endif %}">Cancelled</a>
+  </div>
+
+  {% if orders %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Receipt #</th>
+            <th>Patient</th>
+            <th>Frame &amp; Lens</th>
+            <th>Lab Stage</th>
+            <th>Total</th>
+            <th>Paid</th>
+            <th>Balance</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+          <tr>
+            <td>
+              <a href="{% url 'clinic:order_detail' o.pk %}" class="mono"><strong>{{ o.receipt_number }}</strong></a>
+              <div class="muted" style="font-size: 11px;">{{ o.created_at|date:"M d, Y" }}</div>
+            </td>
+            <td>
+              <a href="{% url 'clinic:patient_detail' o.patient.pk %}"><strong>{{ o.patient.full_name }}</strong></a><br>
+              <span class="muted" style="font-size: 12px;">{{ o.patient.phone }}</span>
+            </td>
+            <td>
+              {% if o.frame %}
+                <div>{{ o.frame.brand }} {{ o.frame.model_name }} <span class="mono muted" style="font-size: 11px;">({{ o.frame.sku }})</span></div>
+              {% else %}
+                <div class="muted">Customer Own Frame</div>
+              {% endif %}
+              <div class="muted" style="font-size: 12px;">{{ o.lens_type }}</div>
+            </td>
+            <td>
+              {% if o.status == 'ready_to_claim' %}
+                <span class="badge badge-green">{{ o.get_status_display }}</span>
+              {% elif o.status == 'claimed' %}
+                <span class="badge badge-teal">{{ o.get_status_display }}</span>
+              {% elif o.status == 'cancelled' %}
+                <span class="badge badge-red">{{ o.get_status_display }}</span>
+              {% else %}
+                <span class="badge badge-blue">{{ o.get_status_display }}</span>
+              {% endif %}
+              {% if o.is_unclaimed %}
+                <div style="margin-top: 4px;"><span class="badge badge-red">Unclaimed ({{ o.days_waiting_pickup }}d)</span></div>
+              {% endif %}
+            </td>
+            <td>{{ currency }}{{ o.total_amount|floatformat:2 }}</td>
+            <td>{{ currency }}{{ o.total_paid|floatformat:2 }}</td>
+            <td>
+              {% if o.remaining_balance > 0 and o.status != 'cancelled' %}
+                <strong style="color: var(--warning);">{{ currency }}{{ o.remaining_balance|floatformat:2 }}</strong>
+              {% else %}
+                <span class="badge badge-green">Paid</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{% url 'clinic:order_detail' o.pk %}" class="btn btn-outline btn-sm">Manage</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="margin: 0;">No eyeglass orders found for this filter.</p>
+  {% endif %}
+</div>
+{% endblock %}

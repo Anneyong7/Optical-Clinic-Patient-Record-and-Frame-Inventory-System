@@ -1,0 +1,115 @@
+{% extends 'clinic/base.html' %}
+{% block title %}Track Your Eyeglasses — {{ clinic_name }}{% endblock %}
+
+{% block public_content %}
+<div class="card" style="background: linear-gradient(135deg, #0f766e 0%, #0369a1 100%); color: #fff; border: none; padding: 28px;">
+  <h1 style="margin: 0 0 8px; font-size: 26px;">Lens Lab Order Status Tracker</h1>
+  <p style="margin: 0 0 20px; color: rgba(255,255,255,0.9); font-size: 15px;">
+    Enter your official clinic receipt number to check if your custom prescription eyeglasses are still in the lens laboratory or ready for pickup.
+  </p>
+  <form method="get" action="{% url 'clinic:public_tracker' %}" style="display: flex; gap: 10px; flex-wrap: wrap;">
+    <input
+      type="text"
+      name="receipt"
+      value="{{ receipt_query }}"
+      placeholder="Enter Receipt # (e.g. OPT-2026-0001)"
+      class="form-input mono"
+      style="flex: 1; min-width: 240px; font-size: 16px; padding: 12px 14px; border: none;"
+      required
+    >
+    <button type="submit" class="btn" style="background: #0f172a; color: #fff; padding: 12px 22px; font-size: 15px;">
+      Check Status
+    </button>
+  </form>
+</div>
+
+{% if not_found %}
+  <div class="alert alert-warning">
+    No order was found for receipt number <strong class="mono">{{ receipt_query }}</strong>. Please check the spelling on your clinic receipt or call {{ clinic_phone }}.
+  </div>
+{% endif %}
+
+{% if order %}
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="muted" style="font-size: 12px; text-transform: uppercase;">Receipt Number</div>
+        <h2 class="mono" style="margin: 2px 0 0;">{{ order.receipt_number }}</h2>
+      </div>
+      <div>
+        {% if order.status == 'ready_to_claim' %}
+          <span class="badge badge-green" style="font-size: 14px; padding: 6px 14px;">Ready to Claim!</span>
+        {% elif order.status == 'claimed' %}
+          <span class="badge badge-teal" style="font-size: 14px; padding: 6px 14px;">Claimed</span>
+        {% elif order.status == 'cancelled' %}
+          <span class="badge badge-red" style="font-size: 14px; padding: 6px 14px;">Cancelled</span>
+        {% else %}
+          <span class="badge badge-blue" style="font-size: 14px; padding: 6px 14px;">{{ order.get_status_display }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if order.status == 'ready_to_claim' %}
+      <div class="alert alert-success">
+        <strong>Your eyeglasses are ready to claim!</strong> Please visit {{ clinic_name }} ({{ clinic_address }}) and present receipt <strong class="mono">{{ order.receipt_number }}</strong> to claim them.
+      </div>
+    {% endif %}
+
+    {% if order.status != 'cancelled' %}
+    <div class="stepper">
+      <div class="step-box {% if order.lab_step_index > 1 %}done{% elif order.lab_step_index == 1 %}current{% endif %}">
+        <div class="step-num">Step 1</div>
+        <div class="step-title">In Progress</div>
+        <div class="step-time">{{ order.in_progress_at|date:"M d, Y g:i A" }}</div>
+      </div>
+      <div class="step-box {% if order.lab_step_index > 2 %}done{% elif order.lab_step_index == 2 %}current{% endif %}">
+        <div class="step-num">Step 2</div>
+        <div class="step-title">Ready to Claim</div>
+        <div class="step-time">{% if order.ready_to_claim_at %}{{ order.ready_to_claim_at|date:"M d, Y g:i A" }}{% else %}Pending{% endif %}</div>
+      </div>
+      <div class="step-box {% if order.lab_step_index == 3 %}done current{% endif %}">
+        <div class="step-num">Step 3</div>
+        <div class="step-title">Claimed</div>
+        <div class="step-time">{% if order.claimed_at %}{{ order.claimed_at|date:"M d, Y g:i A" }}{% else %}Pending{% endif %}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="grid-2" style="margin-top: 16px;">
+      <div>
+        <div class="muted" style="font-size: 12px; text-transform: uppercase;">Order Details</div>
+        <p style="margin: 6px 0;"><strong>Patient:</strong> {{ order.patient.full_name }}</p>
+        <p style="margin: 6px 0;"><strong>Frame:</strong> {% if order.frame %}{{ order.frame.brand }} {{ order.frame.model_name }} ({{ order.frame.color }}){% else %}Customer Own Frame{% endif %}</p>
+        <p style="margin: 6px 0;"><strong>Lens Type:</strong> {{ order.lens_type }}</p>
+        {% if order.expected_pickup_date %}
+        <p style="margin: 6px 0;"><strong>Estimated Pickup:</strong> {{ order.expected_pickup_date|date:"M d, Y" }}</p>
+        {% endif %}
+      </div>
+      <div>
+        <div class="muted" style="font-size: 12px; text-transform: uppercase;">Payment &amp; Balance</div>
+        <p style="margin: 6px 0;"><strong>Total Amount:</strong> {{ currency }}{{ order.total_amount|floatformat:2 }}</p>
+        <p style="margin: 6px 0;"><strong>Paid / Down Payment:</strong> {{ currency }}{{ order.total_paid|floatformat:2 }}</p>
+        <p style="margin: 6px 0;">
+          <strong>Remaining Balance:</strong>
+          <span style="font-size: 17px; font-weight: 800; color: {% if order.remaining_balance > 0 %}var(--warning){% else %}var(--success){% endif %};">
+            {{ currency }}{{ order.remaining_balance|floatformat:2 }}
+          </span>
+        </p>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="card" style="background: var(--surface-muted);">
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; font-size: 13px;">
+    <div>
+      <strong>Single-Branch Clinic Pickup</strong>
+      <p class="muted" style="margin: 4px 0 0;">All orders are processed and claimed in person at {{ clinic_name }} ({{ clinic_address }}). Remaining balances are settled at the clinic counter upon pickup.</p>
+    </div>
+    <div>
+      <strong>Automated Pickup Notifications</strong>
+      <p class="muted" style="margin: 4px 0 0;">Once your eyeglasses pass quality check and reach <em>Ready to Claim</em>, our system automatically sends an SMS or email alert.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

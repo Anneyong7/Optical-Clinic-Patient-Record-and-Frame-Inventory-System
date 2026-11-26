@@ -1,0 +1,48 @@
+{% extends 'clinic/base.html' %}
+{% block title %}{% if is_edit %}Edit Patient{% else %}New Patient{% endif %} — {{ clinic_name }}{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Patient Profile{% else %}New Patient Profile{% endif %}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 720px;">
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.full_name.id_for_label }}">Full Name *</label>
+        {{ form.full_name }}
+        {% for err in form.full_name.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.phone.id_for_label }}">Mobile / Phone Number *</label>
+        {{ form.phone }}
+        {% for err in form.phone.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.email.id_for_label }}">Email Address</label>
+        {{ form.email }}
+        {% for err in form.email.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.date_of_birth.id_for_label }}">Date of Birth</label>
+        {{ form.date_of_birth }}
+        {% for err in form.date_of_birth.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.address.id_for_label }}">Address</label>
+      {{ form.address }}
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.notes.id_for_label }}">Patient Notes</label>
+      {{ form.notes }}
+    </div>
+    <div style="display: flex; gap: 10px; margin-top: 16px;">
+      <button type="submit" class="btn btn-primary">{% if is_edit %}Save Changes{% else %}Create Patient Record{% endif %}</button>
+      <a href="{% if is_edit %}{% url 'clinic:patient_detail' patient.pk %}{% else %}{% url 'clinic:patient_list' %}{% endif %}" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

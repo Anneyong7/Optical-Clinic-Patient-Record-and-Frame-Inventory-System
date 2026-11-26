@@ -1,0 +1,76 @@
+{% extends 'clinic/base.html' %}
+{% block title %}Receipt {{ order.receipt_number }} — {{ clinic_name }}{% endblock %}
+{% block page_title %}Clinic Order Receipt{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" onclick="window.print()" class="btn btn-primary">Print Receipt</button>
+  <a href="{% url 'clinic:order_detail' order.pk %}" class="btn btn-outline">Back to Order</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 680px; margin: 0 auto;">
+  <div style="text-align: center; border-bottom: 2px dashed var(--border); padding-bottom: 16px; margin-bottom: 16px;">
+    <h2 style="margin: 0;">{{ clinic_name }}</h2>
+    <div class="muted" style="font-size: 13px;">{{ clinic_address }} &bull; {{ clinic_phone }}</div>
+    <div style="margin-top: 10px; font-size: 18px; font-weight: 800;" class="mono">RECEIPT #{{ order.receipt_number }}</div>
+    <div class="muted" style="font-size: 12px;">Issued {{ order.created_at|date:"M d, Y g:i A" }}</div>
+  </div>
+
+  <div class="form-grid" style="font-size: 14px; margin-bottom: 14px;">
+    <div><strong>Patient:</strong> {{ order.patient.full_name }} ({{ order.patient.patient_code }})</div>
+    <div><strong>Contact:</strong> {{ order.patient.phone }}</div>
+    <div><strong>Status:</strong> {{ order.get_status_display }}</div>
+    <div><strong>Est. Pickup:</strong> {{ order.expected_pickup_date|date:"M d, Y"|default:"TBD" }}</div>
+  </div>
+
+  {% if order.prescription %}
+  <div style="background: var(--surface-muted); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px;">
+    <strong>Eye Grade ({{ order.prescription.exam_date|date:"M d, Y" }}):</strong>
+    <div class="mono">OD: {{ order.prescription.od_summary }}</div>
+    <div class="mono">OS: {{ order.prescription.os_summary }}</div>
+  </div>
+  {% endif %}
+
+  <table>
+    <thead>
+      <tr>
+        <th>Item / Description</th>
+        <th style="text-align: right;">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Frame: {% if order.frame %}{{ order.frame.brand }} {{ order.frame.model_name }} ({{ order.frame.color }}){% else %}Customer Own Frame{% endif %}</td>
+        <td style="text-align: right;">{{ currency }}{{ order.frame_price|floatformat:2 }}</td>
+      </tr>
+      <tr>
+        <td>Lens: {{ order.lens_type }}</td>
+        <td style="text-align: right;">{{ currency }}{{ order.lens_price|floatformat:2 }}</td>
+      </tr>
+      {% if order.discount_amount > 0 %}
+      <tr>
+        <td>Discount</td>
+        <td style="text-align: right;">-{{ currency }}{{ order.discount_amount|floatformat:2 }}</td>
+      </tr>
+      {% endif %}
+      <tr>
+        <td><strong>Total Amount</strong></td>
+        <td style="text-align: right;"><strong>{{ currency }}{{ order.total_amount|floatformat:2 }}</strong></td>
+      </tr>
+      <tr>
+        <td>Total Paid</td>
+        <td style="text-align: right;">{{ currency }}{{ order.total_paid|floatformat:2 }}</td>
+      </tr>
+      <tr>
+        <td><strong>Remaining Balance Due on Pickup</strong></td>
+        <td style="text-align: right;"><strong>{{ currency }}{{ order.remaining_balance|floatformat:2 }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="margin-top: 18px; border-top: 2px dashed var(--border); padding-top: 12px; font-size: 12px; text-align: center;" class="muted">
+    Track your custom eyeglasses anytime online using Receipt #<strong class="mono">{{ order.receipt_number }}</strong>.<br>
+    Please present this receipt when claiming your eyeglasses at the clinic.
+  </div>
+</div>
+{% endblock %}

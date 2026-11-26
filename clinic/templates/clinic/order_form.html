@@ -1,0 +1,144 @@
+{% extends 'clinic/base.html' %}
+{% block title %}New Eyeglass Order — {{ clinic_name }}{% endblock %}
+{% block page_title %}New Custom Eyeglass Order{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 880px;">
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.patient.id_for_label }}">Patient *</label>
+        {{ form.patient }}
+        {% for err in form.patient.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.prescription.id_for_label }}">Linked Eye Grade (Prescription)</label>
+        {{ form.prescription }}
+        <div class="form-help">{{ form.prescription.help_text }}</div>
+        {% for err in form.prescription.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.frame.id_for_label }}">Eyeglass Frame (Locks 1 Unit)</label>
+        {{ form.frame }}
+        <div class="form-help">{{ form.frame.help_text }}</div>
+        {% for err in form.frame.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.lens_type.id_for_label }}">Lens Specification *</label>
+        {{ form.lens_type }}
+        {% for err in form.lens_type.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.lab_name.id_for_label }}">Lens Laboratory</label>
+        {{ form.lab_name }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.expected_pickup_date.id_for_label }}">Estimated Pickup Date</label>
+        {{ form.expected_pickup_date }}
+      </div>
+    </div>
+
+    <h3 style="font-size: 15px; margin: 18px 0 10px; border-top: 1px solid var(--border); padding-top: 16px;">Pricing &amp; Initial Down Payment</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.frame_price.id_for_label }}">Frame Price ({{ currency }})</label>
+        {{ form.frame_price }}
+        <div class="form-help">{{ form.frame_price.help_text }}</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.lens_price.id_for_label }}">Lens &amp; Lab Fee ({{ currency }}) *</label>
+        {{ form.lens_price }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.discount_amount.id_for_label }}">Discount ({{ currency }})</label>
+        {{ form.discount_amount }}
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.down_payment.id_for_label }}">Initial Down Payment ({{ currency }})</label>
+        {{ form.down_payment }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.payment_method.id_for_label }}">Payment Method</label>
+        {{ form.payment_method }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.payment_reference.id_for_label }}">Payment Reference</label>
+        {{ form.payment_reference }}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.notes.id_for_label }}">Order / Lab Notes</label>
+      {{ form.notes }}
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 16px;">
+      <button type="submit" class="btn btn-primary">Create Order (In Progress)</button>
+      <a href="{% url 'clinic:order_list' %}" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{{ frame_prices|json_script:"frame-prices-data" }}
+<script>
+(function() {
+  const framePrices = JSON.parse(document.getElementById('frame-prices-data').textContent || '{}');
+  const frameSelect = document.getElementById('{{ form.frame.id_for_label }}');
+  const framePriceInput = document.getElementById('{{ form.frame_price.id_for_label }}');
+  const patientSelect = document.getElementById('{{ form.patient.id_for_label }}');
+  const rxSelect = document.getElementById('{{ form.prescription.id_for_label }}');
+  const lensInput = document.getElementById('{{ form.lens_type.id_for_label }}');
+
+  if (frameSelect && framePriceInput) {
+    frameSelect.addEventListener('change', function() {
+      const price = framePrices[this.value];
+      framePriceInput.value = price !== undefined ? price : '0.00';
+    });
+    if (!framePriceInput.value && frameSelect.value && framePrices[frameSelect.value]) {
+      framePriceInput.value = framePrices[frameSelect.value];
+    }
+  }
+
+  if (patientSelect && rxSelect) {
+    patientSelect.addEventListener('change', async function() {
+      const pid = this.value;
+      rxSelect.innerHTML = '<option value="">---------</option>';
+      if (!pid) return;
+      try {
+        const resp = await fetch(`/api/patients/${pid}/prescriptions/`);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        data.prescriptions.forEach((rx, idx) => {
+          const opt = document.createElement('option');
+          opt.value = rx.id;
+          opt.textContent = rx.label;
+          if (idx === 0) {
+            opt.selected = true;
+            if (lensInput && !lensInput.value && rx.lens_recommendation) {
+              lensInput.value = rx.lens_recommendation;
+            }
+          }
+          rxSelect.appendChild(opt);
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

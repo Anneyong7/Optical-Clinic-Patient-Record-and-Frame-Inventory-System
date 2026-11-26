@@ -1,0 +1,84 @@
+{% extends 'clinic/base.html' %}
+{% block title %}Frame Stock Inventory — {{ clinic_name }}{% endblock %}
+{% block page_title %}Eyeglass Frame Stock Inventory{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'clinic:frame_create' %}" class="btn btn-primary">+ Add Frame Model</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <form method="get" class="search-form" style="flex: 1;">
+      <input type="hidden" name="filter" value="{{ stock_filter }}">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search SKU, brand, model, or color..." class="form-input" style="max-width: 340px;">
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if query %}<a href="{% url 'clinic:frame_list' %}?filter={{ stock_filter }}" class="btn btn-outline">Clear</a>{% endif %}
+    </form>
+    <div class="filter-tabs">
+      <a href="{% url 'clinic:frame_list' %}?filter=all{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if stock_filter == 'all' %}active{% endif %}">Active Stock</a>
+      <a href="{% url 'clinic:frame_list' %}?filter=low{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if stock_filter == 'low' %}active{% endif %}">Low Stock</a>
+      <a href="{% url 'clinic:frame_list' %}?filter=out{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if stock_filter == 'out' %}active{% endif %}">Out of Stock</a>
+      <a href="{% url 'clinic:frame_list' %}?filter=reserved{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if stock_filter == 'reserved' %}active{% endif %}">Has Reserved</a>
+      <a href="{% url 'clinic:frame_list' %}?filter=archived{% if query %}&q={{ query }}{% endif %}" class="tab-pill {% if stock_filter == 'archived' %}active{% endif %}">Archived</a>
+    </div>
+  </div>
+
+  {% if frames %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Brand &amp; Model</th>
+            <th>Type / Material</th>
+            <th>Unit Price</th>
+            <th>Available</th>
+            <th>Reserved (Locked)</th>
+            <th>Physical</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in frames %}
+          <tr>
+            <td class="mono"><a href="{% url 'clinic:frame_detail' f.pk %}"><strong>{{ f.sku }}</strong></a></td>
+            <td>
+              <strong>{{ f.brand }} {{ f.model_name }}</strong><br>
+              <span class="muted" style="font-size: 12px;">Color: {{ f.color }}</span>
+            </td>
+            <td>{{ f.get_frame_type_display }}{% if f.material %}<br><span class="muted" style="font-size: 12px;">{{ f.material }}</span>{% endif %}</td>
+            <td>{{ currency }}{{ f.unit_price|floatformat:2 }}</td>
+            <td>
+              {% if f.available_quantity == 0 %}
+                <span class="badge badge-red">0 Available</span>
+              {% elif f.is_low_stock %}
+                <span class="badge badge-amber">{{ f.available_quantity }} Low (Min {{ f.low_stock_threshold }})</span>
+              {% else %}
+                <span class="badge badge-green">{{ f.available_quantity }} Available</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if f.reserved_quantity %}
+                <span class="badge badge-blue">{{ f.reserved_quantity }} Locked</span>
+              {% else %}
+                <span class="muted">0</span>
+              {% endif %}
+            </td>
+            <td>{{ f.physical_quantity }}</td>
+            <td>
+              <div style="display: flex; gap: 6px;">
+                <a href="{% url 'clinic:frame_detail' f.pk %}" class="btn btn-outline btn-sm">Stock &amp; Log</a>
+                <a href="{% url 'clinic:frame_edit' f.pk %}" class="btn btn-outline btn-sm">Edit</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="margin: 0;">No frames match the current filter.</p>
+  {% endif %}
+</div>
+{% endblock %}

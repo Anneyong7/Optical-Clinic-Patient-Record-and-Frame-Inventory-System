@@ -1,0 +1,123 @@
+{% extends 'clinic/base.html' %}
+{% block title %}{{ patient.full_name }} — {{ clinic_name }}{% endblock %}
+{% block page_title %}Patient Record: {{ patient.full_name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'clinic:patient_edit' patient.pk %}" class="btn btn-outline">Edit Profile</a>
+  <a href="{% url 'clinic:prescription_create' patient.pk %}" class="btn btn-accent">+ New Eye Exam</a>
+  <a href="{% url 'clinic:order_create' %}?patient={{ patient.pk }}" class="btn btn-primary">+ New Eyeglass Order</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <span class="badge badge-teal mono">{{ patient.patient_code }}</span>
+      <h2 style="margin: 6px 0 0;">{{ patient.full_name }}</h2>
+    </div>
+    <button type="button" onclick="window.print()" class="btn btn-outline btn-sm no-print">Print Record</button>
+  </div>
+  <div class="form-grid" style="font-size: 14px;">
+    <div><strong>Phone:</strong> {{ patient.phone }}</div>
+    <div><strong>Email:</strong> {{ patient.email|default:"—" }}</div>
+    <div><strong>Date of Birth:</strong> {{ patient.date_of_birth|date:"M d, Y"|default:"—" }}</div>
+    <div><strong>Address:</strong> {{ patient.address|default:"—" }}</div>
+  </div>
+  {% if patient.notes %}
+    <p class="muted" style="margin: 12px 0 0; font-size: 13px;"><strong>Notes:</strong> {{ patient.notes }}</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Digital Eye Grade Prescriptions</h2>
+    <a href="{% url 'clinic:prescription_create' patient.pk %}" class="btn btn-accent btn-sm no-print">+ Add Eye Exam</a>
+  </div>
+  {% if prescriptions %}
+    {% for rx in prescriptions %}
+    <div style="border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; background: var(--surface-muted);">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
+        <div>
+          <strong>Exam Date: {{ rx.exam_date|date:"M d, Y" }}</strong>
+          <span class="muted" style="margin-left: 10px;">Optometrist: {{ rx.optometrist_name }}</span>
+          {% if forloop.first %}<span class="badge badge-green" style="margin-left: 8px;">Latest</span>{% endif %}
+        </div>
+        <a href="{% url 'clinic:prescription_edit' rx.pk %}" class="btn btn-outline btn-sm no-print">Edit Grade</a>
+      </div>
+      <div class="table-wrap">
+        <table class="rx-table" style="background: #fff;">
+          <thead>
+            <tr>
+              <th>Eye</th>
+              <th>Sphere (SPH)</th>
+              <th>Cylinder (CYL)</th>
+              <th>Axis</th>
+              <th>Add</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Right Eye (OD)</td>
+              <td class="mono">{% if rx.od_sphere is not None %}{{ rx.od_sphere|stringformat:"+0.2f" }}{% else %}—{% endif %}</td>
+              <td class="mono">{% if rx.od_cylinder is not None %}{{ rx.od_cylinder|stringformat:"+0.2f" }}{% else %}—{% endif %}</td>
+              <td class="mono">{% if rx.od_axis is not None %}{{ rx.od_axis }}&deg;{% else %}—{% endif %}</td>
+              <td class="mono">{% if rx.od_add is not None %}{{ rx.od_add|stringformat:"+0.2f" }}{% else %}—{% endif %}</td>
+            </tr>
+            <tr>
+              <td>Left Eye (OS)</td>
+              <td class="mono">{% if rx.os_sphere is not None %}{{ rx.os_sphere|stringformat:"+0.2f" }}{% else %}—{% endif %}</td>
+              <td class="mono">{% if rx.os_cylinder is not None %}{{ rx.os_cylinder|stringformat:"+0.2f" }}{% else %}—{% endif %}</td>
+              <td class="mono">{% if rx.os_axis is not None %}{{ rx.os_axis }}&deg;{% else %}—{% endif %}</td>
+              <td class="mono">{% if rx.os_add is not None %}{{ rx.os_add|stringformat:"+0.2f" }}{% else %}—{% endif %}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-top: 10px; font-size: 13px;">
+        <div><strong>Pupillary Distance (PD):</strong> {% if rx.pupillary_distance %}{{ rx.pupillary_distance }} mm{% else %}—{% endif %}</div>
+        <div><strong>Recommended Lens:</strong> {{ rx.lens_recommendation|default:"—" }}</div>
+        {% if rx.clinical_notes %}<div><strong>Clinical Notes:</strong> {{ rx.clinical_notes }}</div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted" style="margin: 0;">No eye exam prescriptions recorded yet.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Eyeglass Order History</h2>
+  </div>
+  {% if orders %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Receipt #</th>
+            <th>Frame</th>
+            <th>Lens</th>
+            <th>Lab Stage</th>
+            <th>Total</th>
+            <th>Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+          <tr>
+            <td><a href="{% url 'clinic:order_detail' o.pk %}" class="mono"><strong>{{ o.receipt_number }}</strong></a></td>
+            <td>{% if o.frame %}{{ o.frame.brand }} {{ o.frame.model_name }}{% else %}Own Frame{% endif %}</td>
+            <td>{{ o.lens_type }}</td>
+            <td><span class="badge badge-blue">{{ o.get_status_display }}</span></td>
+            <td>{{ currency }}{{ o.total_amount|floatformat:2 }}</td>
+            <td><strong>{{ currency }}{{ o.remaining_balance|floatformat:2 }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="margin: 0;">No eyeglass orders yet for this patient.</p>
+  {% endif %}
+</div>
+{% endblock %}

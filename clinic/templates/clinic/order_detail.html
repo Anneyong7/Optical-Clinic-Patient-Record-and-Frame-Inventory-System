@@ -1,0 +1,233 @@
+{% extends 'clinic/base.html' %}
+{% block title %}{{ order.receipt_number }} — {{ clinic_name }}{% endblock %}
+{% block page_title %}Order {{ order.receipt_number }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'clinic:order_receipt' order.pk %}" class="btn btn-outline">Printable Receipt</a>
+  <a href="{% url 'clinic:public_tracker' %}?receipt={{ order.receipt_number }}" target="_blank" class="btn btn-outline">Customer View &#8599;</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <span class="mono" style="font-size: 20px; font-weight: 800;">{{ order.receipt_number }}</span>
+      <span class="muted" style="margin-left: 10px;">Lab: {{ order.lab_name }}</span>
+      {% if order.is_unclaimed %}
+        <span class="badge badge-red" style="margin-left: 8px;">Unclaimed Alert ({{ order.days_waiting_pickup }} days waiting)</span>
+      {% endif %}
+    </div>
+    <div>
+      {% if order.status == 'ready_to_claim' %}
+        <span class="badge badge-green" style="font-size: 13px;">{{ order.get_status_display }}</span>
+      {% elif order.status == 'claimed' %}
+        <span class="badge badge-teal" style="font-size: 13px;">{{ order.get_status_display }}</span>
+      {% elif order.status == 'cancelled' %}
+        <span class="badge badge-red" style="font-size: 13px;">{{ order.get_status_display }}</span>
+      {% else %}
+        <span class="badge badge-blue" style="font-size: 13px;">{{ order.get_status_display }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if order.status != 'cancelled' %}
+  <div class="stepper">
+    <div class="step-box {% if order.lab_step_index > 1 %}done{% elif order.lab_step_index == 1 %}current{% endif %}">
+      <div class="step-num">Stage 1</div>
+      <div class="step-title">In Progress</div>
+      <div class="step-time">{{ order.in_progress_at|date:"M d, Y g:i A" }}</div>
+    </div>
+    <div class="step-box {% if order.lab_step_index > 2 %}done{% elif order.lab_step_index == 2 %}current{% endif %}">
+      <div class="step-num">Stage 2</div>
+      <div class="step-title">Ready to Claim</div>
+      <div class="step-time">{% if order.ready_to_claim_at %}{{ order.ready_to_claim_at|date:"M d, Y g:i A" }}{% else %}Pending{% endif %}</div>
+    </div>
+    <div class="step-box {% if order.lab_step_index == 3 %}done current{% endif %}">
+      <div class="step-num">Stage 3</div>
+      <div class="step-title">Claimed</div>
+      <div class="step-time">{% if order.claimed_at %}{{ order.claimed_at|date:"M d, Y g:i A" }}{% else %}Pending{% endif %}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px;" class="no-print">
+    {% if order.status == 'in_progress' %}
+      <form method="post" action="{% url 'clinic:order_advance_status' order.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="ready_to_claim">
+        <button type="submit" class="btn btn-primary">Mark Ready to Claim &amp; Send Alert &rarr;</button>
+      </form>
+    {% elif order.status == 'ready_to_claim' %}
+      <form method="post" action="{% url 'clinic:order_advance_status' order.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="claimed">
+        <button type="submit" class="btn btn-primary">Mark Claimed by Customer &rarr;</button>
+      </form>
+      <form method="post" action="{% url 'clinic:order_resend_alert' order.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline">Resend Pickup Alert</button>
+      </form>
+    {% endif %}
+
+    {% if order.status != 'claimed' and order.status != 'cancelled' %}
+      <form method="post" action="{% url 'clinic:order_advance_status' order.pk %}" onsubmit="return confirm('Cancel this order and release any reserved frame back to available stock?');">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="cancelled">
+        <button type="submit" class="btn btn-danger">Cancel Order &amp; Release Stock</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Patient, Frame &amp; Prescription</h2>
+    </div>
+    <p><strong>Patient:</strong> <a href="{% url 'clinic:patient_detail' order.patient.pk %}">{{ order.patient.full_name }}</a> ({{ order.patient.phone }})</p>
+    <p>
+      <strong>Frame:</strong>
+      {% if order.frame %}
+        <a href="{% url 'clinic:frame_detail' order.frame.pk %}">{{ order.frame.brand }} {{ order.frame.model_name }} ({{ order.frame.sku }})</a>
+        {% if order.frame_locked %}
+          <span class="badge badge-blue">1 Unit Locked</span>
+        {% endif %}
+      {% else %}
+        Customer Own Frame
+      {% endif %}
+    </p>
+    <p><strong>Lens Type:</strong> {{ order.lens_type }}</p>
+    <p><strong>Expected Pickup:</strong> {{ order.expected_pickup_date|date:"M d, Y"|default:"—" }}</p>
+    {% if order.notes %}<p><strong>Notes:</strong> {{ order.notes }}</p>{% endif %}
+
+    {% if order.prescription %}
+      <div style="border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px;">
+        <div class="muted" style="font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
+          Prescription ({{ order.prescription.exam_date|date:"M d, Y" }} &bull; {{ order.prescription.optometrist_name }})
+        </div>
+        <div class="mono" style="font-size: 13px;">
+          <strong>OD:</strong> {{ order.prescription.od_summary }}<br>
+          <strong>OS:</strong> {{ order.prescription.os_summary }}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Payment &amp; Balance Tracker</h2>
+      <span class="badge {% if order.remaining_balance == 0 %}badge-green{% elif order.total_paid > 0 %}badge-amber{% else %}badge-red{% endif %}">
+        {{ order.payment_status }}
+      </span>
+    </div>
+    <div style="font-size: 14px; margin-bottom: 14px;">
+      <div style="display: flex; justify-content: space-between; padding: 4px 0;"><span>Frame Price</span><span>{{ currency }}{{ order.frame_price|floatformat:2 }}</span></div>
+      <div style="display: flex; justify-content: space-between; padding: 4px 0;"><span>Lens &amp; Lab Fee</span><span>{{ currency }}{{ order.lens_price|floatformat:2 }}</span></div>
+      {% if order.discount_amount > 0 %}
+      <div style="display: flex; justify-content: space-between; padding: 4px 0; color: var(--success);"><span>Discount</span><span>-{{ currency }}{{ order.discount_amount|floatformat:2 }}</span></div>
+      {% endif %}
+      <div style="display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--border); font-weight: 700;"><span>Total Amount</span><span>{{ currency }}{{ order.total_amount|floatformat:2 }}</span></div>
+      <div style="display: flex; justify-content: space-between; padding: 4px 0;"><span>Total Paid</span><span>{{ currency }}{{ order.total_paid|floatformat:2 }}</span></div>
+      <div style="display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--border); font-size: 17px; font-weight: 800; color: {% if order.remaining_balance > 0 %}var(--warning){% else %}var(--success){% endif %};">
+        <span>Remaining Balance</span>
+        <span>{{ currency }}{{ order.remaining_balance|floatformat:2 }}</span>
+      </div>
+    </div>
+
+    {% if order.remaining_balance > 0 and order.status != 'cancelled' %}
+      <form method="post" action="{% url 'clinic:order_add_payment' order.pk %}" style="border-top: 1px solid var(--border); padding-top: 14px;">
+        {% csrf_token %}
+        <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
+          <div class="form-group">
+            <label class="form-label">Amount ({{ currency }})</label>
+            {{ payment_form.amount }}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Type</label>
+            {{ payment_form.payment_type }}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Method</label>
+            {{ payment_form.method }}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reference Note</label>
+            {{ payment_form.reference_note }}
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Record Payment</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Payment History</h2>
+    </div>
+    {% if payments %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Method</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td>{{ p.paid_at|date:"M d, Y g:i A" }}</td>
+              <td>{{ p.get_payment_type_display }}</td>
+              <td>{{ p.get_method_display }}{% if p.reference_note %}<br><span class="muted" style="font-size: 11px;">{{ p.reference_note }}</span>{% endif %}</td>
+              <td><strong>{{ currency }}{{ p.amount|floatformat:2 }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin: 0;">No payments recorded yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Automated Pickup Alerts Log</h2>
+    </div>
+    {% if notifications %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sent At</th>
+              <th>Channel</th>
+              <th>Recipient</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for n in notifications %}
+            <tr>
+              <td>{{ n.sent_at|date:"M d, Y g:i A" }}</td>
+              <td><span class="badge badge-teal">{{ n.get_channel_display }}</span></td>
+              <td>{{ n.recipient }}</td>
+              <td>
+                <span class="badge {% if n.status == 'failed' %}badge-red{% elif n.status == 'simulated' %}badge-amber{% else %}badge-green{% endif %}">
+                  {{ n.get_status_display }}
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin: 0;">Automated SMS/email alerts are dispatched once this order reaches <strong>Ready to Claim</strong>.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

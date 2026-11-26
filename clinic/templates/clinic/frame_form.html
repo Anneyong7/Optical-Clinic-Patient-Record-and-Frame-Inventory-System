@@ -1,0 +1,61 @@
+{% extends 'clinic/base.html' %}
+{% block title %}{% if is_edit %}Edit Frame{% else %}Add Frame{% endif %} — {{ clinic_name }}{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Frame: {{ frame.sku }}{% else %}Add Eyeglass Frame{% endif %}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 720px;">
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.sku.id_for_label }}">SKU / Item Code *</label>
+        {{ form.sku }}
+        {% for err in form.sku.errors %}<div class="form-error">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.brand.id_for_label }}">Brand *</label>
+        {{ form.brand }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.model_name.id_for_label }}">Model Name *</label>
+        {{ form.model_name }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.color.id_for_label }}">Color *</label>
+        {{ form.color }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.frame_type.id_for_label }}">Frame Type</label>
+        {{ form.frame_type }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.material.id_for_label }}">Material</label>
+        {{ form.material }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.unit_price.id_for_label }}">Unit Price ({{ currency }}) *</label>
+        {{ form.unit_price }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.available_quantity.id_for_label }}">Available Quantity *</label>
+        {{ form.available_quantity }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.low_stock_threshold.id_for_label }}">Low Stock Alert Threshold *</label>
+        {{ form.low_stock_threshold }}
+      </div>
+    </div>
+    <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
+      {{ form.is_active }}
+      <label for="{{ form.is_active.id_for_label }}" style="font-size: 14px; font-weight: 600;">Active in clinic catalog</label>
+    </div>
+    <div style="display: flex; gap: 10px; margin-top: 16px;">
+      <button type="submit" class="btn btn-primary">{% if is_edit %}Save Changes{% else %}Add Frame{% endif %}</button>
+      <a href="{% if is_edit %}{% url 'clinic:frame_detail' frame.pk %}{% else %}{% url 'clinic:frame_list' %}{% endif %}" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

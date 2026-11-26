@@ -1,0 +1,56 @@
+{% extends 'clinic/base.html' %}
+{% block title %}Pickup Alerts Log — {{ clinic_name }}{% endblock %}
+{% block page_title %}Automated Pickup Alerts Log{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">SMS &amp; Email Dispatch History</h2>
+      <p class="muted" style="margin: 4px 0 0; font-size: 13px;">
+        Automatically triggered whenever an order transitions to <strong>Ready to Claim</strong>.
+      </p>
+    </div>
+  </div>
+
+  {% if notifications %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Sent At</th>
+            <th>Receipt #</th>
+            <th>Patient</th>
+            <th>Channel</th>
+            <th>Recipient</th>
+            <th>Status</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for n in notifications %}
+          <tr>
+            <td style="white-space: nowrap;">{{ n.sent_at|date:"M d, Y g:i A" }}</td>
+            <td><a href="{% url 'clinic:order_detail' n.order.pk %}" class="mono"><strong>{{ n.order.receipt_number }}</strong></a></td>
+            <td>{{ n.order.patient.full_name }}</td>
+            <td><span class="badge badge-teal">{{ n.get_channel_display }}</span></td>
+            <td>{{ n.recipient }}</td>
+            <td>
+              <span class="badge {% if n.status == 'failed' %}badge-red{% elif n.status == 'simulated' %}badge-amber{% else %}badge-green{% endif %}">
+                {{ n.get_status_display }}
+              </span>
+              {% if n.provider_response %}
+                <div class="muted" style="font-size: 11px; margin-top: 2px;">{{ n.provider_response }}</div>
+              {% endif %}
+            </td>
+            <td style="max-width: 340px; font-size: 12px;">{{ n.message }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted" style="margin: 0;">No pickup alerts have been dispatched yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -2,13 +2,6 @@
 
 A Django web application for a local optical clinic to store digital patient eye exam records, manage single-branch eyeglass frame stock with order-level reservation locking, track custom eyeglasses through the lens laboratory, send automated pickup alerts, and monitor customer down payments, balances, and unclaimed orders.
 
-## Group Members
-- Ariong, Ali
-- Bigcas, Paul Sander
-- Dela Cruz, Kurt Ahron
-- Monares, Carl Dave
-- Virayo, Charo
-
 ## Core Features
 - **Digital Eye Grade Records**: Searchable patient profiles and optometry prescriptions (OD/OS Sphere, Cylinder, Axis, Add, PD, lens recommendations, and clinical notes).
 - **Frame Stock Inventory**: Tracks `Available` vs `Reserved (Locked)` frame counts, atomically locks 1 unit upon order creation to prevent double-promising, releases stock if cancelled, finalizes on claim, and surfaces low-stock alerts.

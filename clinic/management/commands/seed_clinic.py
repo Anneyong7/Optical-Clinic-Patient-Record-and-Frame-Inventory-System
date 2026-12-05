@@ -24,8 +24,8 @@ class Command(BaseCommand):
         admin_user, created = User.objects.get_or_create(
             username='admin',
             defaults={
-                'first_name': 'Dr. Elena',
-                'last_name': 'Reyes',
+                'first_name': 'Dr. Ali',
+                'last_name': 'Ariong',
                 'email': 'admin@clearviewoptical.local',
                 'is_staff': True,
                 'is_superuser': True,
@@ -105,16 +105,16 @@ class Command(BaseCommand):
 
         # Patients & Eye Grades
         p1 = Patient.objects.create(
-            full_name='Maria Clara Santos',
+            full_name='Carl Dave Monares',
             phone='09171234567',
-            email='maria.santos@example.com',
-            date_of_birth=date(1996, 5, 14),
+            email='carl.monares@example.com',
+            date_of_birth=date(2003, 5, 14),
             address='124 Rizal Ave, Quezon City',
         )
         rx1 = Prescription.objects.create(
             patient=p1,
             exam_date=timezone.localdate() - timedelta(days=2),
-            optometrist_name='Dr. Elena Reyes, OD',
+            optometrist_name='Dr. Ali Ariong, OD',
             od_sphere=Decimal('-1.75'),
             od_cylinder=Decimal('-0.50'),
             od_axis=90,
@@ -127,16 +127,16 @@ class Command(BaseCommand):
         )
 
         p2 = Patient.objects.create(
-            full_name='Juan Miguel Dela Torre',
+            full_name='Kurt Ahron Delacruz',
             phone='09189876543',
-            email='juan.delatorre@example.com',
-            date_of_birth=date(1988, 11, 3),
+            email='kurt.delacruz@example.com',
+            date_of_birth=date(2003, 11, 3),
             address='45 Mabini St, Makati City',
         )
         rx2 = Prescription.objects.create(
             patient=p2,
             exam_date=timezone.localdate() - timedelta(days=12),
-            optometrist_name='Dr. Elena Reyes, OD',
+            optometrist_name='Dr. Charo Virayo, OD',
             od_sphere=Decimal('-3.25'),
             od_cylinder=Decimal('-1.00'),
             od_axis=175,
@@ -148,16 +148,16 @@ class Command(BaseCommand):
         )
 
         p3 = Patient.objects.create(
-            full_name='Sofia Mendoza',
+            full_name='Paul Sander Bigcas',
             phone='09205551234',
-            email='sofia.mendoza@example.com',
-            date_of_birth=date(1975, 3, 21),
+            email='paul.bigcas@example.com',
+            date_of_birth=date(2003, 3, 21),
             address='88 Bonifacio Rd, Pasig City',
         )
         rx3 = Prescription.objects.create(
             patient=p3,
             exam_date=timezone.localdate() - timedelta(days=5),
-            optometrist_name='Dr. Elena Reyes, OD',
+            optometrist_name='Dr. Ali Ariong, OD',
             od_sphere=Decimal('+0.75'),
             od_cylinder=Decimal('-0.50'),
             od_axis=95,

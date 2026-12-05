@@ -37,7 +37,7 @@ class PatientForm(StyledFormMixin, forms.ModelForm):
         fields = ['full_name', 'phone', 'email', 'date_of_birth', 'address', 'notes']
         widgets = {
             'date_of_birth': forms.DateInput(attrs={'type': 'date'}),
-            'full_name': forms.TextInput(attrs={'placeholder': 'e.g. Maria Clara Santos'}),
+            'full_name': forms.TextInput(attrs={'placeholder': 'e.g. Carl Dave Monares'}),
             'phone': forms.TextInput(attrs={'placeholder': 'e.g. 09171234567'}),
             'email': forms.EmailInput(attrs={'placeholder': 'optional@email.com'}),
         }
@@ -63,7 +63,7 @@ class PrescriptionForm(StyledFormMixin, forms.ModelForm):
         ]
         widgets = {
             'exam_date': forms.DateInput(attrs={'type': 'date'}),
-            'optometrist_name': forms.TextInput(attrs={'placeholder': 'Dr. Elena Reyes, OD'}),
+            'optometrist_name': forms.TextInput(attrs={'placeholder': 'Dr. Ali Ariong, OD'}),
             'od_sphere': forms.NumberInput(attrs={'step': '0.25', 'placeholder': '-1.50'}),
             'od_cylinder': forms.NumberInput(attrs={'step': '0.25', 'placeholder': '-0.50'}),
             'od_axis': forms.NumberInput(attrs={'min': '0', 'max': '180', 'placeholder': '90'}),

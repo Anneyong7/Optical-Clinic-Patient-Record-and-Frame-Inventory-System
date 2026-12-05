@@ -34,17 +34,17 @@ class OpticalClinicWorkflowTests(TestCase):
         self.staff = User.objects.create_user(
             username='optom',
             password='password123',
-            first_name='Elena',
-            last_name='Reyes',
+            first_name='Ali',
+            last_name='Ariong',
         )
         self.patient = Patient.objects.create(
-            full_name='Maria Clara Santos',
+            full_name='Carl Dave Monares',
             phone='09171234567',
-            email='maria@example.com',
+            email='carl@example.com',
         )
         self.prescription = Prescription.objects.create(
             patient=self.patient,
-            optometrist_name='Dr. Elena Reyes',
+            optometrist_name='Dr. Ali Ariong, OD',
             od_sphere=Decimal('-1.50'),
             od_cylinder=Decimal('-0.50'),
             od_axis=90,
@@ -203,8 +203,8 @@ class OpticalClinicWorkflowTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, order.receipt_number)
         self.assertContains(resp, 'In Progress')
-        self.assertContains(resp, 'M*** S***')
-        self.assertNotContains(resp, 'Maria Clara Santos')
+        self.assertContains(resp, 'C*** M***')
+        self.assertNotContains(resp, 'Carl Dave Monares')
         self.assertNotContains(resp, '09171234567')
         self.assertNotContains(resp, 'SPH -1.50')
 
@@ -217,8 +217,8 @@ class OpticalClinicWorkflowTests(TestCase):
         self.client.force_login(self.staff)
         receipt_page = self.client.get(reverse('clinic:order_receipt', kwargs={'pk': order.pk}))
         self.assertEqual(receipt_page.status_code, 200)
-        self.assertContains(receipt_page, 'M*** S***')
-        self.assertNotContains(receipt_page, 'Maria Clara Santos')
+        self.assertContains(receipt_page, 'C*** M***')
+        self.assertNotContains(receipt_page, 'Carl Dave Monares')
         self.assertNotContains(receipt_page, '09171234567')
         self.assertNotContains(receipt_page, 'SPH -1.50')
 

@@ -32,6 +32,8 @@ urlpatterns = [
     path('orders/<int:pk>/', views.order_detail, name='order_detail'),
     path('orders/<int:pk>/advance/', views.order_advance_status, name='order_advance_status'),
     path('orders/<int:pk>/payments/add/', views.order_add_payment, name='order_add_payment'),
+    path('orders/<int:pk>/warranty/add/', views.order_add_warranty_claim, name='order_add_warranty_claim'),
+    path('warranty-claims/<int:claim_pk>/resolve/', views.warranty_claim_resolve, name='warranty_claim_resolve'),
     path('orders/<int:pk>/resend-alert/', views.order_resend_alert, name='order_resend_alert'),
     path('orders/<int:pk>/receipt/', views.order_receipt, name='order_receipt'),
 

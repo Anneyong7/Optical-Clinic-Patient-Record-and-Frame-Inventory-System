@@ -321,6 +321,16 @@ class EyeglassOrder(models.Model):
         validators=[MinValueValidator(Decimal('0.00'))],
     )
     expected_pickup_date = models.DateField(null=True, blank=True)
+    warranty_months = models.PositiveSmallIntegerField(
+        default=6,
+        help_text='Warranty duration in months starting once claimed (0 = No warranty).',
+    )
+    warranty_coverage = models.CharField(
+        max_length=150,
+        blank=True,
+        default='Frame defects, hinge/nosepad repair & lens coating',
+    )
+    warranty_expires_at = models.DateField(null=True, blank=True)
     in_progress_at = models.DateTimeField(default=timezone.now)
     ready_to_claim_at = models.DateTimeField(null=True, blank=True)
     claimed_at = models.DateTimeField(null=True, blank=True)
@@ -389,6 +399,73 @@ class EyeglassOrder(models.Model):
             self.Status.CANCELLED: 0,
         }
         return mapping.get(self.status, 1)
+
+    @property
+    def is_warranty_active(self) -> bool:
+        return (
+            self.status != self.Status.CANCELLED
+            and self.warranty_months > 0
+            and self.warranty_expires_at is not None
+            and timezone.localdate() <= self.warranty_expires_at
+        )
+
+    @property
+    def warranty_status_label(self) -> str:
+        if self.status == self.Status.CANCELLED or self.warranty_months == 0:
+            return 'No Warranty'
+        if self.warranty_expires_at is None:
+            return f'{self.warranty_months} Months (Starts on Claim)'
+        if timezone.localdate() <= self.warranty_expires_at:
+            return f'Active until {self.warranty_expires_at:%b %d, %Y}'
+        return f'Expired ({self.warranty_expires_at:%b %d, %Y})'
+
+
+class WarrantyClaim(models.Model):
+    """Tracks post-pickup repair, replacement, or adjustment claims under warranty."""
+
+    class Resolution(models.TextChoices):
+        REPAIR = 'repair', 'In-Clinic Repair / Adjustment'
+        FRAME_REPLACE = 'frame_replace', 'Frame Replacement'
+        LENS_REDO = 'lens_redo', 'Lens Redo / Exchange'
+        OUT_OF_COVERAGE = 'out_of_coverage', 'Not Covered (Paid Repair)'
+
+    class ClaimStatus(models.TextChoices):
+        OPEN = 'open', 'Open / Repairing'
+        RESOLVED = 'resolved', 'Resolved'
+        REJECTED = 'rejected', 'Not Covered'
+
+    order = models.ForeignKey(
+        EyeglassOrder,
+        on_delete=models.CASCADE,
+        related_name='warranty_claims',
+    )
+    claim_date = models.DateField(default=timezone.localdate)
+    issue_description = models.TextField()
+    resolution_action = models.CharField(
+        max_length=20,
+        choices=Resolution.choices,
+        default=Resolution.REPAIR,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=ClaimStatus.choices,
+        default=ClaimStatus.OPEN,
+    )
+    resolved_date = models.DateField(null=True, blank=True)
+    staff_notes = models.TextField(blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-claim_date', '-created_at']
+
+    def __str__(self) -> str:
+        return f'{self.order.receipt_number} | {self.get_resolution_action_display()} ({self.get_status_display()})'
 
 
 class Payment(models.Model):

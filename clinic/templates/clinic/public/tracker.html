@@ -1,4 +1,4 @@
-{% extends 'clinic/base.html' %}
+{% extends 'clinic/layouts/base.html' %}
 {% block title %}Track Your Eyeglasses — {{ clinic_name }}{% endblock %}
 
 {% block public_content %}
@@ -84,6 +84,7 @@
         {% if order.expected_pickup_date %}
         <p style="margin: 6px 0;"><strong>Estimated Pickup:</strong> {{ order.expected_pickup_date|date:"M d, Y" }}</p>
         {% endif %}
+        <p style="margin: 6px 0;"><strong>Warranty:</strong> {{ order.warranty_status_label }}</p>
       </div>
       <div>
         <div class="muted" style="font-size: 12px; text-transform: uppercase;">Payment &amp; Balance</div>

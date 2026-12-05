@@ -8,6 +8,7 @@ from .models import (
     PickupNotification,
     Prescription,
     StockMovement,
+    WarrantyClaim,
 )
 
 
@@ -84,3 +85,9 @@ class PaymentAdmin(admin.ModelAdmin):
 class PickupNotificationAdmin(admin.ModelAdmin):
     list_display = ('order', 'channel', 'recipient', 'status', 'sent_at')
     list_filter = ('channel', 'status')
+
+
+@admin.register(WarrantyClaim)
+class WarrantyClaimAdmin(admin.ModelAdmin):
+    list_display = ('order', 'claim_date', 'resolution_action', 'status', 'resolved_date')
+    list_filter = ('status', 'resolution_action')

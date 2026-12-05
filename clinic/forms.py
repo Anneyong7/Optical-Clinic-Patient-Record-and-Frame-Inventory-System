@@ -9,6 +9,7 @@ from .models import (
     Patient,
     Payment,
     Prescription,
+    WarrantyClaim,
 )
 
 
@@ -163,6 +164,23 @@ class OrderCreateForm(StyledFormMixin, forms.Form):
         required=False,
         widget=forms.DateInput(attrs={'type': 'date'}),
     )
+    warranty_months = forms.TypedChoiceField(
+        choices=[
+            (0, 'No Warranty'),
+            (3, '3 Months Warranty'),
+            (6, '6 Months Warranty (Standard)'),
+            (12, '12 Months Warranty'),
+        ],
+        coerce=int,
+        initial=6,
+        label='Warranty Period',
+    )
+    warranty_coverage = forms.CharField(
+        max_length=150,
+        required=False,
+        initial='Frame defects, hinge/nosepad repair & lens coating',
+        label='Warranty Coverage',
+    )
     down_payment = forms.DecimalField(
         max_digits=10,
         decimal_places=2,
@@ -227,4 +245,21 @@ class PaymentForm(StyledFormMixin, forms.ModelForm):
         widgets = {
             'amount': forms.NumberInput(attrs={'step': '0.01', 'min': '0.01'}),
             'reference_note': forms.TextInput(attrs={'placeholder': 'Receipt / Ref #'}),
+        }
+
+
+class WarrantyClaimForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = WarrantyClaim
+        fields = ['issue_description', 'resolution_action', 'staff_notes']
+        widgets = {
+            'issue_description': forms.Textarea(
+                attrs={
+                    'rows': 2,
+                    'placeholder': 'e.g. Broken temple hinge, loose screw, peeling anti-rad coating',
+                }
+            ),
+            'staff_notes': forms.Textarea(
+                attrs={'rows': 2, 'placeholder': 'Parts used or repair notes (optional)'}
+            ),
         }

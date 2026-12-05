@@ -5,12 +5,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ clinic_name }}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'clinic/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'clinic/css/styles.css' %}">
 </head>
 <body>
   {% if user.is_authenticated and not is_public_page %}
-  <div class="app-shell">
-    <aside class="sidebar">
+  <div class="app-shell" id="appShell">
+    <script>
+      if (localStorage.getItem('clinicSidebarCollapsed') === '1') {
+        document.getElementById('appShell').classList.add('sidebar-collapsed');
+      }
+    </script>
+    <aside class="sidebar" id="clinicSidebar">
       <div class="brand">
         <div class="brand-icon">OC</div>
         <div>
@@ -59,7 +64,17 @@
 
     <div class="main-area">
       <header class="topbar">
-        <h1 class="topbar-title">{% block page_title %}Clinic Workspace{% endblock %}</h1>
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="sidebar-toggle"
+            id="sidebarToggleBtn"
+            title="Open or close navigation menu"
+            aria-label="Toggle navigation menu"
+            aria-expanded="true"
+          >&#9776;</button>
+          <h1 class="topbar-title">{% block page_title %}Clinic Workspace{% endblock %}</h1>
+        </div>
         <div class="topbar-actions">
           {% block topbar_actions %}{% endblock %}
         </div>
@@ -72,6 +87,7 @@
       </main>
     </div>
   </div>
+  <script src="{% static 'clinic/js/sidebar.js' %}"></script>
   {% else %}
   <header class="public-header">
     <div style="display: flex; align-items: center; gap: 10px;">

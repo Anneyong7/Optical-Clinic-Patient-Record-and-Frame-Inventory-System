@@ -19,6 +19,7 @@ from .forms import (
     PaymentForm,
     PrescriptionForm,
     RestockForm,
+    WarrantyClaimForm,
 )
 from .models import (
     EyeglassFrame,
@@ -27,6 +28,7 @@ from .models import (
     Payment,
     PickupNotification,
     Prescription,
+    WarrantyClaim,
 )
 from .notifications import send_pickup_alerts
 from .services import (
@@ -34,7 +36,9 @@ from .services import (
     InvalidStatusTransitionError,
     advance_order_status,
     create_eyeglass_order,
+    create_warranty_claim,
     record_payment,
+    resolve_warranty_claim,
     restock_frame,
 )
 
@@ -66,7 +70,7 @@ def public_tracker(request):
 
     return render(
         request,
-        'clinic/public_tracker.html',
+        'clinic/public/tracker.html',
         {
             'receipt_query': receipt_query,
             'order': order,
@@ -113,7 +117,7 @@ def dashboard(request):
 
     return render(
         request,
-        'clinic/dashboard.html',
+        'clinic/dashboard/index.html',
         {
             'total_patients': total_patients,
             'in_lab_count': in_lab_count,
@@ -143,7 +147,7 @@ def patient_list(request):
 
     return render(
         request,
-        'clinic/patient_list.html',
+        'clinic/patients/list.html',
         {
             'patients': patients,
             'query': query,
@@ -161,7 +165,7 @@ def patient_create(request):
             return redirect('clinic:patient_detail', pk=patient.pk)
     else:
         form = PatientForm()
-    return render(request, 'clinic/patient_form.html', {'form': form, 'is_edit': False})
+    return render(request, 'clinic/patients/form.html', {'form': form, 'is_edit': False})
 
 
 @login_required
@@ -177,7 +181,7 @@ def patient_edit(request, pk):
         form = PatientForm(instance=patient)
     return render(
         request,
-        'clinic/patient_form.html',
+        'clinic/patients/form.html',
         {'form': form, 'patient': patient, 'is_edit': True},
     )
 
@@ -189,7 +193,7 @@ def patient_detail(request, pk):
     orders = patient.orders.select_related('frame', 'prescription').all()
     return render(
         request,
-        'clinic/patient_detail.html',
+        'clinic/patients/detail.html',
         {
             'patient': patient,
             'prescriptions': prescriptions,
@@ -214,7 +218,7 @@ def prescription_create(request, patient_pk):
         form = PrescriptionForm(initial={'optometrist_name': default_doctor})
     return render(
         request,
-        'clinic/prescription_form.html',
+        'clinic/patients/prescription_form.html',
         {'form': form, 'patient': patient, 'is_edit': False},
     )
 
@@ -232,7 +236,7 @@ def prescription_edit(request, pk):
         form = PrescriptionForm(instance=rx)
     return render(
         request,
-        'clinic/prescription_form.html',
+        'clinic/patients/prescription_form.html',
         {'form': form, 'patient': rx.patient, 'prescription': rx, 'is_edit': True},
     )
 
@@ -264,7 +268,7 @@ def frame_list(request):
 
     return render(
         request,
-        'clinic/frame_list.html',
+        'clinic/inventory/list.html',
         {
             'frames': frames,
             'query': query,
@@ -283,7 +287,7 @@ def frame_create(request):
             return redirect('clinic:frame_detail', pk=frame.pk)
     else:
         form = EyeglassFrameForm()
-    return render(request, 'clinic/frame_form.html', {'form': form, 'is_edit': False})
+    return render(request, 'clinic/inventory/form.html', {'form': form, 'is_edit': False})
 
 
 @login_required
@@ -299,7 +303,7 @@ def frame_edit(request, pk):
         form = EyeglassFrameForm(instance=frame)
     return render(
         request,
-        'clinic/frame_form.html',
+        'clinic/inventory/form.html',
         {'form': form, 'frame': frame, 'is_edit': True},
     )
 
@@ -333,7 +337,7 @@ def frame_detail(request, pk):
     )
     return render(
         request,
-        'clinic/frame_detail.html',
+        'clinic/inventory/detail.html',
         {
             'frame': frame,
             'restock_form': restock_form,
@@ -374,7 +378,7 @@ def order_list(request):
 
     return render(
         request,
-        'clinic/order_list.html',
+        'clinic/orders/list.html',
         {
             'orders': orders,
             'query': query,
@@ -401,6 +405,8 @@ def order_create(request):
                     lens_price=cd['lens_price'],
                     discount_amount=cd['discount_amount'],
                     expected_pickup_date=cd.get('expected_pickup_date'),
+                    warranty_months=cd.get('warranty_months', 6),
+                    warranty_coverage=cd.get('warranty_coverage') or '',
                     notes=cd.get('notes', ''),
                     down_payment=cd.get('down_payment') or Decimal('0.00'),
                     payment_method=cd.get('payment_method') or Payment.Method.CASH,
@@ -432,7 +438,7 @@ def order_create(request):
     }
     return render(
         request,
-        'clinic/order_form.html',
+        'clinic/orders/form.html',
         {
             'form': form,
             'frame_prices': frame_prices,
@@ -456,12 +462,14 @@ def order_detail(request, pk):
     )
     return render(
         request,
-        'clinic/order_detail.html',
+        'clinic/orders/detail.html',
         {
             'order': order,
             'payments': order.payments.all(),
             'notifications': order.notifications.all(),
+            'warranty_claims': order.warranty_claims.all(),
             'payment_form': payment_form,
+            'warranty_form': WarrantyClaimForm(),
         },
     )
 
@@ -509,6 +517,38 @@ def order_add_payment(request, pk):
 
 @login_required
 @require_POST
+def order_add_warranty_claim(request, pk):
+    order = get_object_or_404(EyeglassOrder, pk=pk)
+    form = WarrantyClaimForm(request.POST)
+    if form.is_valid():
+        try:
+            create_warranty_claim(
+                order,
+                issue_description=form.cleaned_data['issue_description'],
+                resolution_action=form.cleaned_data['resolution_action'],
+                staff_notes=form.cleaned_data['staff_notes'],
+                actor=request.user,
+            )
+            messages.success(request, 'Warranty repair/replacement claim logged.')
+        except ValidationError as exc:
+            messages.error(request, exc.message if hasattr(exc, 'message') else str(exc))
+    else:
+        for err in form.errors.values():
+            messages.error(request, err.as_text())
+    return redirect('clinic:order_detail', pk=order.pk)
+
+
+@login_required
+@require_POST
+def warranty_claim_resolve(request, claim_pk):
+    claim = get_object_or_404(WarrantyClaim, pk=claim_pk)
+    resolve_warranty_claim(claim)
+    messages.success(request, f'Warranty claim #{claim.pk} marked as Resolved.')
+    return redirect('clinic:order_detail', pk=claim.order_id)
+
+
+@login_required
+@require_POST
 def order_resend_alert(request, pk):
     order = get_object_or_404(EyeglassOrder.objects.select_related('patient', 'frame'), pk=pk)
     if order.status != EyeglassOrder.Status.READY_TO_CLAIM:
@@ -531,7 +571,7 @@ def order_receipt(request, pk):
     )
     return render(
         request,
-        'clinic/order_receipt.html',
+        'clinic/orders/receipt.html',
         {
             'order': order,
             'payments': order.payments.all(),
@@ -544,7 +584,7 @@ def notification_list(request):
     notifications = PickupNotification.objects.select_related('order', 'order__patient').all()[:100]
     return render(
         request,
-        'clinic/notification_list.html',
+        'clinic/notifications/list.html',
         {'notifications': notifications},
     )
 

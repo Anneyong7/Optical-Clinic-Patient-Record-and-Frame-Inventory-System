@@ -1,4 +1,4 @@
-{% extends 'clinic/base.html' %}
+{% extends 'clinic/layouts/base.html' %}
 {% block title %}{{ order.receipt_number }} — {{ clinic_name }}{% endblock %}
 {% block page_title %}Order {{ order.receipt_number }}{% endblock %}
 
@@ -98,6 +98,19 @@
     </p>
     <p><strong>Lens Type:</strong> {{ order.lens_type }}</p>
     <p><strong>Expected Pickup:</strong> {{ order.expected_pickup_date|date:"M d, Y"|default:"—" }}</p>
+    <p>
+      <strong>Warranty:</strong>
+      {% if order.is_warranty_active %}
+        <span class="badge badge-green">{{ order.warranty_status_label }}</span>
+      {% elif order.warranty_months == 0 or order.status == 'cancelled' %}
+        <span class="badge badge-gray">{{ order.warranty_status_label }}</span>
+      {% else %}
+        <span class="badge badge-blue">{{ order.warranty_status_label }}</span>
+      {% endif %}
+      {% if order.warranty_months > 0 and order.warranty_coverage %}
+        <br><span class="muted" style="font-size: 12px;">Coverage: {{ order.warranty_coverage }}</span>
+      {% endif %}
+    </p>
     {% if order.notes %}<p><strong>Notes:</strong> {{ order.notes }}</p>{% endif %}
 
     {% if order.prescription %}
@@ -227,6 +240,87 @@
       </div>
     {% else %}
       <p class="muted" style="margin: 0;">Automated SMS/email alerts are dispatched once this order reaches <strong>Ready to Claim</strong>.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Warranty Repairs &amp; Claims</h2>
+      <p class="muted" style="margin: 4px 0 0; font-size: 13px;">
+        Status: <strong>{{ order.warranty_status_label }}</strong>
+        {% if order.warranty_months > 0 and order.warranty_coverage %} &bull; Covers: {{ order.warranty_coverage }}{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      {% if warranty_claims %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Issue &amp; Action</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in warranty_claims %}
+              <tr>
+                <td style="white-space: nowrap;">{{ c.claim_date|date:"M d, Y" }}</td>
+                <td>
+                  <div><strong>{{ c.get_resolution_action_display }}</strong></div>
+                  <div style="font-size: 13px;">{{ c.issue_description }}</div>
+                  {% if c.staff_notes %}<div class="muted" style="font-size: 12px;">Note: {{ c.staff_notes }}</div>{% endif %}
+                </td>
+                <td>
+                  <span class="badge {% if c.status == 'resolved' %}badge-green{% elif c.status == 'rejected' %}badge-red{% else %}badge-amber{% endif %}">
+                    {{ c.get_status_display }}
+                  </span>
+                  {% if c.resolved_date %}<div class="muted" style="font-size: 11px;">{{ c.resolved_date|date:"M d, Y" }}</div>{% endif %}
+                </td>
+                <td>
+                  {% if c.status == 'open' %}
+                  <form method="post" action="{% url 'clinic:warranty_claim_resolve' c.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary btn-sm">Mark Resolved</button>
+                  </form>
+                  {% else %}
+                  <span class="muted">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted" style="margin: 0;">No warranty repair or replacement claims logged for this order.</p>
+      {% endif %}
+    </div>
+
+    {% if order.status != 'cancelled' %}
+    <form method="post" action="{% url 'clinic:order_add_warranty_claim' order.pk %}" class="no-print" style="border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--surface-muted);">
+      {% csrf_token %}
+      <h3 style="margin-top: 0; font-size: 14px;">Log Broken Glasses / Warranty Claim</h3>
+      <div class="form-group">
+        <label class="form-label" for="{{ warranty_form.issue_description.id_for_label }}">Issue / Damage Description *</label>
+        {{ warranty_form.issue_description }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ warranty_form.resolution_action.id_for_label }}">Resolution Action</label>
+        {{ warranty_form.resolution_action }}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ warranty_form.staff_notes.id_for_label }}">Staff Notes</label>
+        {{ warranty_form.staff_notes }}
+      </div>
+      <button type="submit" class="btn btn-accent btn-sm">Record Warranty Claim</button>
+    </form>
     {% endif %}
   </div>
 </div>

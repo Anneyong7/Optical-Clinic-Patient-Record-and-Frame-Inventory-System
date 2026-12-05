@@ -1,3 +1,5 @@
+import calendar
+from datetime import date
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -9,8 +11,17 @@ from .models import (
     EyeglassOrder,
     Payment,
     StockMovement,
+    WarrantyClaim,
 )
 from .notifications import send_pickup_alerts
+
+
+def _add_months(start_date: date, months: int) -> date:
+    month_idx = start_date.month - 1 + months
+    year = start_date.year + month_idx // 12
+    month = month_idx % 12 + 1
+    day = min(start_date.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
 
 
 class InsufficientStockError(ValidationError):
@@ -65,6 +76,8 @@ def create_eyeglass_order(
     lens_price: Decimal = Decimal('0.00'),
     discount_amount: Decimal = Decimal('0.00'),
     expected_pickup_date=None,
+    warranty_months: int = 6,
+    warranty_coverage: str = 'Frame defects, hinge/nosepad repair & lens coating',
     notes: str = '',
     down_payment: Decimal = Decimal('0.00'),
     payment_method: str = Payment.Method.CASH,
@@ -104,6 +117,8 @@ def create_eyeglass_order(
         lens_price=lens_price,
         discount_amount=discount_amount,
         expected_pickup_date=expected_pickup_date,
+        warranty_months=warranty_months,
+        warranty_coverage=warranty_coverage,
         notes=notes,
         created_by=actor if actor and actor.is_authenticated else None,
     )
@@ -166,6 +181,10 @@ def advance_order_status(
         if not locked_order.ready_to_claim_at:
             locked_order.ready_to_claim_at = now
         locked_order.claimed_at = now
+        if locked_order.warranty_months > 0 and not locked_order.warranty_expires_at:
+            locked_order.warranty_expires_at = _add_months(
+                timezone.localdate(), locked_order.warranty_months
+            )
         if locked_order.frame_id and locked_order.frame_locked:
             frame = EyeglassFrame.objects.select_for_update().get(pk=locked_order.frame_id)
             if frame.reserved_quantity > 0:
@@ -259,3 +278,39 @@ def restock_frame(
         created_by=actor if actor and actor.is_authenticated else None,
     )
     return locked_frame
+
+
+@transaction.atomic
+def create_warranty_claim(
+    order: EyeglassOrder,
+    *,
+    issue_description: str,
+    resolution_action: str,
+    staff_notes: str = '',
+    actor=None,
+) -> WarrantyClaim:
+    """Log a glasses repair, adjustment, or replacement claim on an order."""
+    if order.status == EyeglassOrder.Status.CANCELLED:
+        raise ValidationError('Cannot log a warranty claim on a cancelled order.')
+    status = (
+        WarrantyClaim.ClaimStatus.REJECTED
+        if resolution_action == WarrantyClaim.Resolution.OUT_OF_COVERAGE
+        else WarrantyClaim.ClaimStatus.OPEN
+    )
+    return WarrantyClaim.objects.create(
+        order=order,
+        issue_description=issue_description,
+        resolution_action=resolution_action,
+        status=status,
+        staff_notes=staff_notes,
+        recorded_by=actor if actor and actor.is_authenticated else None,
+    )
+
+
+@transaction.atomic
+def resolve_warranty_claim(claim: WarrantyClaim) -> WarrantyClaim:
+    """Mark an open warranty repair or replacement claim as resolved."""
+    claim.status = WarrantyClaim.ClaimStatus.RESOLVED
+    claim.resolved_date = timezone.localdate()
+    claim.save(update_fields=['status', 'resolved_date'])
+    return claim

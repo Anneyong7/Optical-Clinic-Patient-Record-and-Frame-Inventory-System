@@ -16,6 +16,7 @@ from clinic.models import (
     PickupNotification,
     Prescription,
     StockMovement,
+    WarrantyClaim,
 )
 from clinic.services import (
     InsufficientStockError,
@@ -207,7 +208,9 @@ class OpticalClinicWorkflowTests(TestCase):
         self.assertNotContains(resp, '09171234567')
         self.assertNotContains(resp, 'SPH -1.50')
 
-        # Staff pages require login
+        # Staff pages require login (and login page renders while logged out)
+        login_page = self.client.get(reverse('login'))
+        self.assertEqual(login_page.status_code, 200)
         dash_redirect = self.client.get(reverse('clinic:dashboard'))
         self.assertEqual(dash_redirect.status_code, 302)
 
@@ -222,13 +225,64 @@ class OpticalClinicWorkflowTests(TestCase):
         for url_name, kwargs in [
             ('clinic:dashboard', {}),
             ('clinic:patient_list', {}),
+            ('clinic:patient_create', {}),
             ('clinic:patient_detail', {'pk': self.patient.pk}),
+            ('clinic:patient_edit', {'pk': self.patient.pk}),
+            ('clinic:prescription_create', {'patient_pk': self.patient.pk}),
+            ('clinic:prescription_edit', {'pk': self.prescription.pk}),
             ('clinic:frame_list', {}),
+            ('clinic:frame_create', {}),
             ('clinic:frame_detail', {'pk': self.frame.pk}),
+            ('clinic:frame_edit', {'pk': self.frame.pk}),
             ('clinic:order_list', {}),
+            ('clinic:order_create', {}),
             ('clinic:order_detail', {'pk': order.pk}),
             ('clinic:order_receipt', {'pk': order.pk}),
             ('clinic:notification_list', {}),
         ]:
             page = self.client.get(reverse(url_name, kwargs=kwargs))
             self.assertEqual(page.status_code, 200, f'Failed rendering {url_name}')
+
+        dash_page = self.client.get(reverse('clinic:dashboard'))
+        self.assertContains(dash_page, 'id="sidebarToggleBtn"')
+
+    def test_warranty_activation_and_claim_workflow(self):
+        order = create_eyeglass_order(
+            patient=self.patient,
+            frame=self.frame,
+            lens_type='1.56 Anti-Rad',
+            lens_price=Decimal('1000.00'),
+            warranty_months=6,
+            actor=self.staff,
+        )
+        self.assertIsNone(order.warranty_expires_at)
+        self.assertIn('Starts on Claim', order.warranty_status_label)
+
+        advance_order_status(order, EyeglassOrder.Status.READY_TO_CLAIM, actor=self.staff)
+        order, _ = advance_order_status(order, EyeglassOrder.Status.CLAIMED, actor=self.staff)
+        self.assertIsNotNone(order.warranty_expires_at)
+        self.assertTrue(order.is_warranty_active)
+        self.assertIn('Active until', order.warranty_status_label)
+
+        self.client.force_login(self.staff)
+        resp = self.client.post(
+            reverse('clinic:order_add_warranty_claim', kwargs={'pk': order.pk}),
+            {
+                'issue_description': 'Broken temple hinge screw',
+                'resolution_action': WarrantyClaim.Resolution.REPAIR,
+                'staff_notes': 'Replaced screw and realigned frame',
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        claim = order.warranty_claims.get()
+        self.assertEqual(claim.status, WarrantyClaim.ClaimStatus.OPEN)
+
+        resp_resolve = self.client.post(
+            reverse('clinic:warranty_claim_resolve', kwargs={'claim_pk': claim.pk}),
+            follow=True,
+        )
+        self.assertEqual(resp_resolve.status_code, 200)
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, WarrantyClaim.ClaimStatus.RESOLVED)
+        self.assertIsNotNone(claim.resolved_date)

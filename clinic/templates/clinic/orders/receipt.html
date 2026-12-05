@@ -1,4 +1,4 @@
-{% extends 'clinic/base.html' %}
+{% extends 'clinic/layouts/base.html' %}
 {% block title %}Receipt {{ order.receipt_number }} — {{ clinic_name }}{% endblock %}
 {% block page_title %}Clinic Order Receipt{% endblock %}
 
@@ -20,6 +20,7 @@
     <div><strong>Client:</strong> {{ order.patient.masked_name }}</div>
     <div><strong>Status:</strong> {{ order.get_status_display }}</div>
     <div><strong>Est. Pickup:</strong> {{ order.expected_pickup_date|date:"M d, Y"|default:"TBD" }}</div>
+    <div><strong>Warranty:</strong> {{ order.warranty_status_label }}</div>
   </div>
 
   <table>
@@ -60,6 +61,9 @@
   </table>
 
   <div style="margin-top: 18px; border-top: 2px dashed var(--border); padding-top: 12px; font-size: 12px; text-align: center;" class="muted">
+    {% if order.warranty_months > 0 %}
+      <strong>Warranty ({{ order.warranty_months }} months from claim):</strong> {{ order.warranty_coverage|default:"Frame & lens manufacturing defects" }}<br>
+    {% endif %}
     Track your custom eyeglasses anytime online using Receipt #<strong class="mono">{{ order.receipt_number }}</strong>.<br>
     Please present this receipt when claiming your eyeglasses at the clinic.
   </div>
